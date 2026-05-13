@@ -1,0 +1,1354 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=1280">
+  <title>VARCO 사용 지표 대시보드</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --color-primary: #1890FF;
+      --color-error: #FF4D4F;
+      --color-warning: #FAAD14;
+      --color-success: #52C41A;
+      --color-bg: #F5F7FA;
+      --color-card: #FFFFFF;
+      --color-text-primary: #1F2D3D;
+      --color-text-secondary: #647386;
+      --color-border: #E8ECF0;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Apple SD Gothic Neo', -apple-system, 'Malgun Gothic', sans-serif;
+      background: var(--color-bg);
+      color: var(--color-text-primary);
+      min-width: 1280px;
+    }
+
+    /* ── Header ── */
+    .header {
+      background: var(--color-card);
+      border-bottom: 1px solid var(--color-border);
+      padding: 0 28px;
+      display: flex;
+      align-items: center;
+      height: 56px;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .header-logo {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--color-primary);
+      letter-spacing: -0.5px;
+      flex-shrink: 0;
+    }
+
+    .header-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--color-text-primary);
+      flex-shrink: 0;
+    }
+
+    .header-divider {
+      color: var(--color-border);
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+
+    /* G2: 기간 셀렉트 영역 */
+    .period-filter {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--color-text-secondary);
+      background: #F0F2F5;
+      border-radius: 4px;
+      padding: 4px 10px;
+      flex-shrink: 0;
+    }
+
+    .period-filter.visible { display: flex; }
+
+    .period-select {
+      font-size: 12px;
+      font-family: inherit;
+      color: var(--color-text-primary);
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      padding: 0 2px;
+    }
+
+    .period-select:focus { outline: 1px solid var(--color-primary); border-radius: 2px; }
+
+    .header-alerts {
+      display: flex;
+      gap: 6px;
+      margin-left: auto;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    /* ── Nav ── */
+    .nav-tabs {
+      display: flex;
+      background: var(--color-card);
+      border-bottom: 1px solid var(--color-border);
+      padding: 0 28px;
+    }
+
+    .nav-tab {
+      padding: 13px 20px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+      color: var(--color-text-secondary);
+      transition: color 0.15s;
+    }
+
+    .nav-tab:hover { color: var(--color-text-primary); }
+
+    .nav-tab.active {
+      color: var(--color-primary);
+      border-bottom-color: var(--color-primary);
+      font-weight: 600;
+    }
+
+    /* ── Main ── */
+    .main { padding: 24px 28px; }
+
+    .screen { display: none; }
+    .screen.active { display: block; }
+
+    /* ── Upload ── */
+    .upload-section {
+      background: var(--color-card);
+      border-radius: 8px;
+      padding: 20px 24px;
+      border: 1px solid var(--color-border);
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .upload-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--color-text-primary);
+      white-space: nowrap;
+    }
+
+    .upload-dropzone {
+      flex: 1;
+      border: 2px dashed var(--color-border);
+      border-radius: 6px;
+      padding: 14px 20px;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .upload-dropzone:hover,
+    .upload-dropzone.drag-over {
+      border-color: var(--color-primary);
+      background: #E6F7FF;
+    }
+
+    .upload-dropzone input[type=file] { display: none; }
+    .upload-icon { font-size: 24px; flex-shrink: 0; }
+
+    .upload-text-primary {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--color-text-primary);
+    }
+
+    .upload-text-secondary {
+      font-size: 12px;
+      color: var(--color-text-secondary);
+      margin-top: 2px;
+    }
+
+    .upload-result {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 260px;
+    }
+
+    .upload-file-icon { font-size: 20px; }
+
+    .upload-filename {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--color-text-primary);
+    }
+
+    .upload-row-count {
+      font-size: 12px;
+      color: var(--color-success);
+      margin-top: 2px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      font-family: inherit;
+      transition: opacity 0.15s;
+      white-space: nowrap;
+    }
+
+    .btn:hover { opacity: 0.85; }
+    .btn-primary { background: var(--color-primary); color: white; }
+    .btn-ghost { background: white; color: var(--color-text-secondary); border: 1px solid var(--color-border); }
+
+    /* ── KPI Cards ── */
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .kpi-card {
+      background: var(--color-card);
+      border-radius: 8px;
+      padding: 24px 20px;
+      border: 1px solid var(--color-border);
+      transition: border-color 0.2s;
+    }
+
+    .kpi-card.alert-error {
+      border-color: var(--color-error);
+      background: #FFF1F0;
+    }
+
+    .kpi-label {
+      font-size: 13px;
+      color: var(--color-text-secondary);
+      margin-bottom: 10px;
+    }
+
+    .kpi-value {
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--color-text-primary);
+      line-height: 1.2;
+      letter-spacing: -0.5px;
+    }
+
+    .kpi-card.alert-error .kpi-value { color: var(--color-error); }
+
+    .kpi-delta {
+      font-size: 12px;
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .kpi-delta.positive { color: var(--color-success); }
+    .kpi-delta.negative { color: var(--color-error); }
+    .kpi-delta.neutral  { color: var(--color-text-secondary); }
+
+    /* G4: Skeleton UI */
+    @keyframes shimmer {
+      0%   { background-position: -400px 0; }
+      100% { background-position: 400px 0; }
+    }
+
+    .skeleton {
+      background: linear-gradient(90deg, #F0F2F5 25%, #E4E7EC 50%, #F0F2F5 75%);
+      background-size: 800px 100%;
+      animation: shimmer 1.4s infinite;
+      border-radius: 4px;
+    }
+
+    .kpi-skeleton-value { height: 36px; margin-bottom: 10px; }
+    .kpi-skeleton-delta { height: 16px; width: 55%; }
+
+    .chart-skeleton {
+      height: 320px;
+      border-radius: 6px;
+    }
+
+    /* ── Chart Section ── */
+    .chart-section {
+      background: var(--color-card);
+      border-radius: 8px;
+      padding: 24px 20px;
+      border: 1px solid var(--color-border);
+      margin-bottom: 24px;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .section-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--color-text-primary);
+    }
+
+    /* A3: Y축 토글 */
+    .axis-toggle {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--color-text-secondary);
+    }
+
+    .axis-toggle-label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--color-text-secondary);
+      margin-right: 4px;
+    }
+
+    .axis-toggle label {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      font-size: 12px;
+      color: var(--color-text-secondary);
+    }
+
+    .axis-toggle input[type=radio] {
+      accent-color: var(--color-primary);
+      cursor: pointer;
+    }
+
+    .filter-row {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .filter-label {
+      font-size: 13px;
+      color: var(--color-text-secondary);
+      font-weight: 500;
+    }
+
+    .filter-checkbox {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .filter-checkbox input[type=checkbox] {
+      cursor: pointer;
+      width: 14px;
+      height: 14px;
+      accent-color: var(--color-primary);
+    }
+
+    .filter-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .chart-wrap {
+      height: 320px;
+      position: relative;
+    }
+
+    /* ── Empty State ── */
+    .empty-state {
+      text-align: center;
+      padding: 60px 24px;
+      color: var(--color-text-secondary);
+    }
+
+    .empty-state-icon { font-size: 48px; margin-bottom: 14px; }
+    .empty-state-text { font-size: 15px; margin-bottom: 16px; }
+
+    /* ── Alert Badges ── */
+    .alert-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 10px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .alert-badge.error {
+      background: #FFF2F0;
+      border: 1px solid #FFCCC7;
+      color: var(--color-error);
+    }
+
+    .alert-badge.warning {
+      background: #FFFBE6;
+      border: 1px solid #FFE58F;
+      color: #D46B08;
+    }
+
+    /* ── Table Screen ── */
+    .table-section {
+      background: var(--color-card);
+      border-radius: 8px;
+      border: 1px solid var(--color-border);
+      overflow: hidden;
+    }
+
+    .threshold-bar {
+      padding: 14px 20px;
+      background: #FAFAFA;
+      border-bottom: 1px solid var(--color-border);
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .threshold-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--color-text-primary);
+    }
+
+    .threshold-group {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      color: var(--color-text-secondary);
+    }
+
+    .threshold-input {
+      padding: 4px 8px;
+      border: 1px solid var(--color-border);
+      border-radius: 4px;
+      font-size: 13px;
+      font-family: inherit;
+      color: var(--color-text-primary);
+      transition: border-color 0.15s;
+    }
+
+    .threshold-input:focus {
+      outline: none;
+      border-color: var(--color-primary);
+      box-shadow: 0 0 0 2px rgba(24,144,255,0.15);
+    }
+
+    .threshold-input.error-input  { width: 64px; }
+    .threshold-input.budget-input { width: 140px; }
+
+    .threshold-badges {
+      display: flex;
+      gap: 6px;
+      margin-left: auto;
+    }
+
+    /* A1: 정렬 가능한 헤더 */
+    table { width: 100%; border-collapse: collapse; }
+
+    th {
+      padding: 11px 16px;
+      text-align: left;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--color-text-primary);
+      background: #FAFAFA;
+      border-bottom: 1px solid var(--color-border);
+      white-space: nowrap;
+    }
+
+    th.sortable {
+      cursor: pointer;
+      user-select: none;
+    }
+
+    th.sortable:hover { background: #F0F2F5; }
+
+    th.sort-asc::after  { content: ' ▲'; font-size: 10px; color: var(--color-primary); }
+    th.sort-desc::after { content: ' ▼'; font-size: 10px; color: var(--color-primary); }
+
+    td {
+      padding: 11px 16px;
+      font-size: 13px;
+      border-bottom: 1px solid var(--color-border);
+      color: var(--color-text-primary);
+    }
+
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #FAFCFF; }
+
+    tr.row-error           { background: #FFF1F0; }
+    tr.row-error:hover td  { background: #FFEBE8; }
+    tr.row-warning         { background: #FFFBE6; }
+    tr.row-warning:hover td{ background: #FFF3CC; }
+
+    .cell-error   { color: var(--color-error) !important; font-weight: 600; }
+    .cell-warning { color: #D46B08 !important; font-weight: 600; }
+
+    .alert-summary-bar {
+      padding: 12px 20px;
+      background: #FAFAFA;
+      border-top: 1px solid var(--color-border);
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--color-text-secondary);
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── Header ── -->
+<header class="header">
+  <span class="header-logo">VARCO</span>
+  <span class="header-divider">|</span>
+  <span class="header-title">사용 지표 대시보드</span>
+  <!-- G2: 기간 셀렉트박스 -->
+  <div class="period-filter" id="periodFilter">
+    <span>기간:</span>
+    <select class="period-select" id="monthStart" onchange="applyPeriodFilter()"></select>
+    <span>~</span>
+    <select class="period-select" id="monthEnd" onchange="applyPeriodFilter()"></select>
+  </div>
+  <div class="header-alerts" id="headerAlerts"></div>
+</header>
+
+<!-- ── Nav ── -->
+<nav class="nav-tabs">
+  <div class="nav-tab active" data-screen="dashboard" onclick="switchScreen('dashboard')">메인 대시보드</div>
+  <div class="nav-tab" data-screen="table" onclick="switchScreen('table')">임계값 테이블 뷰</div>
+</nav>
+
+<!-- ── Main ── -->
+<main class="main">
+
+  <!-- ── Screen 1: Dashboard ── -->
+  <div id="screen-dashboard" class="screen active">
+
+    <!-- Upload -->
+    <div class="upload-section">
+      <span class="upload-label">CSV 업로드</span>
+      <div class="upload-dropzone" id="dropzone"
+           onclick="document.getElementById('fileInput').click()"
+           ondragover="onDragOver(event)"
+           ondragleave="onDragLeave(event)"
+           ondrop="onDrop(event)">
+        <input type="file" id="fileInput" accept=".csv" onchange="onFileSelect(event)">
+        <span class="upload-icon">📂</span>
+        <div>
+          <div class="upload-text-primary">CSV 파일을 드래그앤드롭하거나 클릭하여 업로드</div>
+          <div class="upload-text-secondary">필수 컬럼: month, product, api_calls, success_rate, cost_krw, error_rate</div>
+        </div>
+      </div>
+      <div class="upload-result" id="uploadResult" style="display:none">
+        <span class="upload-file-icon">📄</span>
+        <div>
+          <div class="upload-filename" id="uploadFilename"></div>
+          <div class="upload-row-count" id="uploadRowCount"></div>
+        </div>
+        <button class="btn btn-ghost" onclick="exportCSV()" style="margin-left:8px">⬇ CSV 내보내기</button>
+        <button class="btn btn-ghost" onclick="resetAll()" style="margin-left:4px">초기화</button>
+      </div>
+    </div>
+
+    <!-- KPI Cards -->
+    <div class="kpi-row" id="kpiRow"></div>
+
+    <!-- Chart Section -->
+    <div class="chart-section">
+      <div class="section-header">
+        <span class="section-title">제품별 월간 API 사용 트렌드</span>
+        <!-- A3: Y축 토글 -->
+        <div class="axis-toggle" id="axisToggle" style="display:none">
+          <span class="axis-toggle-label">우측 축:</span>
+          <label><input type="radio" name="yAxis" value="success" checked onchange="onYAxisChange()"> 성공률</label>
+          <label><input type="radio" name="yAxis" value="error" onchange="onYAxisChange()"> 오류율</label>
+        </div>
+      </div>
+      <div class="filter-row" id="filterRow">
+        <span class="filter-label">제품 필터:</span>
+        <span style="font-size:13px;color:var(--color-text-secondary)">CSV 업로드 후 활성화됩니다</span>
+      </div>
+      <div class="chart-wrap" id="chartWrap">
+        <div class="empty-state" id="chartEmpty">
+          <div class="empty-state-icon">📊</div>
+          <div class="empty-state-text">CSV를 업로드하여 지표를 확인하세요</div>
+        </div>
+        <canvas id="mainChart" style="display:none"></canvas>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── Screen 2: Table ── -->
+  <div id="screen-table" class="screen">
+    <div class="table-section">
+      <div class="threshold-bar">
+        <span class="threshold-title">임계값 설정</span>
+        <div class="threshold-group">
+          <span>오류율 ≥</span>
+          <input type="number" class="threshold-input error-input" id="thresholdError"
+                 value="5" min="0" max="100" step="0.1" oninput="applyThresholds()">
+          <span>%</span>
+        </div>
+        <div class="threshold-group">
+          <span>월 예산</span>
+          <input type="number" class="threshold-input budget-input" id="thresholdBudget"
+                 placeholder="없음 (미설정)" min="0" oninput="applyThresholds()">
+          <span>KRW</span>
+        </div>
+        <div class="threshold-badges" id="thresholdBadges"></div>
+        <button class="btn btn-ghost" onclick="exportCSV()" id="exportBtn" style="display:none">⬇ CSV 내보내기</button>
+      </div>
+      <div id="tableContainer">
+        <div class="empty-state">
+          <div class="empty-state-icon">📋</div>
+          <div class="empty-state-text">CSV를 업로드하여 지표를 확인하세요</div>
+          <button class="btn btn-primary" onclick="switchScreen('dashboard')">대시보드로 이동</button>
+        </div>
+      </div>
+      <div class="alert-summary-bar" id="alertSummaryBar" style="display:none"></div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+// ── Storage Keys ───────────────────────────────────────────
+const SK_DATA       = 'varco_data';
+const SK_META       = 'varco_meta';
+const SK_THRESHOLDS = 'varco_thresholds';
+const SK_FILTERS    = 'varco_filters';
+const SK_PERIOD     = 'varco_period';
+
+function storageSave(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch(e) {}
+}
+function storageLoad(key) {
+  try { return JSON.parse(localStorage.getItem(key)); } catch(e) { return null; }
+}
+function storageClear() {
+  [SK_DATA, SK_META, SK_THRESHOLDS, SK_FILTERS, SK_PERIOD].forEach(k => localStorage.removeItem(k));
+}
+
+// ── Constants ──────────────────────────────────────────────
+const PRODUCT_COLORS = {
+  LLM:     '#1890FF',
+  OCR:     '#52C41A',
+  STT:     '#722ED1',
+  TTS:     '#FA8C16',
+  '번역':  '#13C2C2',
+  '임베딩':'#EB2F96',
+};
+
+const PRODUCT_DISPLAY = {
+  LLM:     'VARCO LLM',
+  OCR:     'VARCO OCR',
+  STT:     'VARCO STT',
+  TTS:     'VARCO TTS',
+  '번역':  'VARCO 번역',
+  '임베딩':'VARCO 임베딩',
+};
+
+const REQUIRED_COLS = ['month','product','api_calls','success_rate','cost_krw','error_rate'];
+
+// ── State ──────────────────────────────────────────────────
+let csvData      = [];
+let activeFilters = new Set();
+let chartInstance = null;
+let periodStart  = '';   // '' = no constraint (use first available month)
+let periodEnd    = '';   // '' = no constraint (use last available month)
+let sortState    = { col: null, dir: 'asc' };
+let yAxisMode    = 'success';  // 'success' | 'error'
+
+// ── Data access helpers ────────────────────────────────────
+
+function getAllMonths() {
+  return [...new Set(csvData.map(r => r.month))].sort();
+}
+
+// Returns data filtered by the period selector (both screens)
+function getPeriodData() {
+  if (!csvData.length) return [];
+  const months = getAllMonths();
+  const start = periodStart || months[0];
+  const end   = periodEnd   || months[months.length - 1];
+  return csvData.filter(r => r.month >= start && r.month <= end);
+}
+
+// Returns period-filtered + product-filtered data (KPI & chart)
+function getViewData() {
+  return getPeriodData().filter(r => activeFilters.has(r.product));
+}
+
+// ── Product key normalizer ──────────────────────────────────
+function toProductKey(raw) {
+  const s = raw.trim().toUpperCase().replace(/VARCO[\s_-]*/,'');
+  if (s.includes('LLM'))                           return 'LLM';
+  if (s.includes('OCR'))                           return 'OCR';
+  if (s.includes('STT'))                           return 'STT';
+  if (s.includes('TTS'))                           return 'TTS';
+  if (s.includes('번역') || s.includes('TRANS'))   return '번역';
+  if (s.includes('임베딩') || s.includes('EMBED')) return '임베딩';
+  return raw.trim();
+}
+
+// ── CSV Parser ─────────────────────────────────────────────
+function parseCSV(text) {
+  const lines = text.trim().split(/\r?\n/);
+  if (lines.length < 2) throw new Error('데이터 행이 없습니다.');
+
+  const headers = lines[0].split(',').map(h => h.trim().toLowerCase().replace(/['"]/g,''));
+  const missing = REQUIRED_COLS.filter(c => !headers.includes(c));
+  if (missing.length > 0) throw new Error(`필수 컬럼 누락: ${missing.join(', ')}`);
+
+  const idx  = Object.fromEntries(REQUIRED_COLS.map(c => [c, headers.indexOf(c)]));
+  const rows = [];
+
+  for (let i = 1; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (!line) continue;
+    const cols  = line.match(/(".*?"|[^,]+)/g) || line.split(',');
+    const clean = c => (c || '').trim().replace(/^"|"$/g,'').replace(/,/g,'');
+
+    const api_calls    = parseFloat(clean(cols[idx.api_calls]));
+    const success_rate = parseFloat(clean(cols[idx.success_rate]).replace(/%$/,''));
+    const cost_krw     = parseFloat(clean(cols[idx.cost_krw]));
+    const error_rate   = parseFloat(clean(cols[idx.error_rate]).replace(/%$/,''));
+
+    if ([api_calls, success_rate, cost_krw, error_rate].some(isNaN)) continue;
+
+    rows.push({
+      month: clean(cols[idx.month]),
+      product: toProductKey(clean(cols[idx.product])),
+      api_calls, success_rate, cost_krw, error_rate,
+    });
+  }
+
+  if (rows.length === 0) throw new Error('유효한 데이터 행이 없습니다.');
+  return rows;
+}
+
+// ── File Handlers ──────────────────────────────────────────
+function onFileSelect(e) {
+  const file = e.target.files[0];
+  if (file) loadFile(file);
+}
+
+function onDragOver(e) {
+  e.preventDefault();
+  document.getElementById('dropzone').classList.add('drag-over');
+}
+
+function onDragLeave() {
+  document.getElementById('dropzone').classList.remove('drag-over');
+}
+
+function onDrop(e) {
+  e.preventDefault();
+  document.getElementById('dropzone').classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (!file) return;
+  if (!file.name.toLowerCase().endsWith('.csv')) {
+    alert('⚠ CSV 파일(.csv)만 업로드 가능합니다.');
+    return;
+  }
+  loadFile(file);
+}
+
+function loadFile(file) {
+  // G4: 스켈레톤 표시
+  showSkeleton();
+
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = parseCSV(e.target.result);
+      csvData      = data;
+      periodStart  = '';
+      periodEnd    = '';
+      sortState    = { col: null, dir: 'asc' };
+
+      const products = [...new Set(data.map(r => r.product))];
+      activeFilters  = new Set(products);
+
+      // Upload result
+      document.getElementById('uploadResult').style.display = 'flex';
+      document.getElementById('uploadFilename').textContent = file.name;
+      document.getElementById('uploadRowCount').textContent = `✓ ${data.length}개 행 파싱 완료`;
+
+      storageSave(SK_DATA,    csvData);
+      storageSave(SK_META,    { filename: file.name, rowCount: data.length });
+      storageSave(SK_FILTERS, [...activeFilters]);
+
+      buildPeriodSelects();
+      renderAll(products);
+    } catch (err) {
+      hideSkeleton();
+      alert(`⚠ 파일 오류: ${err.message}`);
+    }
+  };
+  reader.readAsText(file, 'UTF-8');
+}
+
+function resetAll() {
+  csvData       = [];
+  activeFilters = new Set();
+  periodStart   = '';
+  periodEnd     = '';
+  sortState     = { col: null, dir: 'asc' };
+  storageClear();
+  document.getElementById('uploadResult').style.display  = 'none';
+  document.getElementById('fileInput').value             = '';
+  document.getElementById('periodFilter').classList.remove('visible');
+  document.getElementById('headerAlerts').innerHTML      = '';
+  document.getElementById('axisToggle').style.display   = 'none';
+  renderKpiCards([]);
+  renderFilterRow([]);
+  renderChart();
+  renderTable();
+}
+
+// ── G4: Skeleton UI ─────────────────────────────────────────
+function showSkeleton() {
+  const kpiRow = document.getElementById('kpiRow');
+  kpiRow.innerHTML = ['총 호출 수','평균 성공률','총 비용 (KRW)','평균 오류율'].map(label => `
+    <div class="kpi-card">
+      <div class="kpi-label">${label}</div>
+      <div class="skeleton kpi-skeleton-value"></div>
+      <div class="skeleton kpi-skeleton-delta"></div>
+    </div>`).join('');
+
+  const chartWrap = document.getElementById('chartWrap');
+  document.getElementById('chartEmpty').style.display  = 'none';
+  document.getElementById('mainChart').style.display   = 'none';
+  if (!chartWrap.querySelector('.chart-skeleton')) {
+    const sk = document.createElement('div');
+    sk.className = 'skeleton chart-skeleton';
+    chartWrap.appendChild(sk);
+  }
+}
+
+function hideSkeleton() {
+  const sk = document.getElementById('chartWrap').querySelector('.chart-skeleton');
+  if (sk) sk.remove();
+}
+
+// ── G2: Period selects ─────────────────────────────────────
+function buildPeriodSelects() {
+  const months = getAllMonths();
+  const startSel = document.getElementById('monthStart');
+  const endSel   = document.getElementById('monthEnd');
+  const saved    = storageLoad(SK_PERIOD) || {};
+
+  startSel.innerHTML = months.map(m => `<option value="${m}">${m}</option>`).join('');
+  endSel.innerHTML   = months.map(m => `<option value="${m}">${m}</option>`).join('');
+
+  startSel.value = saved.start && months.includes(saved.start) ? saved.start : months[0];
+  endSel.value   = saved.end   && months.includes(saved.end)   ? saved.end   : months[months.length - 1];
+
+  periodStart = startSel.value;
+  periodEnd   = endSel.value;
+
+  document.getElementById('periodFilter').classList.add('visible');
+}
+
+function applyPeriodFilter() {
+  const startSel = document.getElementById('monthStart');
+  const endSel   = document.getElementById('monthEnd');
+  const months   = getAllMonths();
+
+  periodStart = startSel.value;
+  periodEnd   = endSel.value;
+
+  // 시작이 종료보다 늦으면 자동 조정
+  if (periodStart > periodEnd) {
+    const si = months.indexOf(periodStart);
+    const ei = months.indexOf(periodEnd);
+    if (si > ei) {
+      endSel.value = periodStart;
+      periodEnd    = periodStart;
+    }
+  }
+
+  storageSave(SK_PERIOD, { start: periodStart, end: periodEnd });
+
+  const allProducts = [...new Set(csvData.map(r => r.product))];
+  renderAll(allProducts);
+}
+
+// ── KPI ────────────────────────────────────────────────────
+function calcKPIs(rows) {
+  const n = rows.length;
+  if (!n) return null;
+  return {
+    total_calls: rows.reduce((s, r) => s + r.api_calls,    0),
+    avg_success: rows.reduce((s, r) => s + r.success_rate, 0) / n,
+    total_cost:  rows.reduce((s, r) => s + r.cost_krw,     0),
+    avg_error:   rows.reduce((s, r) => s + r.error_rate,   0) / n,
+  };
+}
+
+function pctChange(cur, prev) {
+  if (!prev) return null;
+  return ((cur - prev) / prev) * 100;
+}
+
+function fmtNum(n) { return Math.round(n).toLocaleString('ko-KR'); }
+function fmtPct(n) { return n.toFixed(2) + '%'; }
+
+// A2: KPI는 activeFilters + period 모두 적용된 데이터 기반
+function renderKpiCards(rows) {
+  hideSkeleton();
+  const container = document.getElementById('kpiRow');
+  const errorThr  = parseFloat(document.getElementById('thresholdError')?.value) || 5;
+
+  if (!rows.length) {
+    container.innerHTML = ['총 호출 수','평균 성공률','총 비용 (KRW)','평균 오류율'].map(label => `
+      <div class="kpi-card">
+        <div class="kpi-label">${label}</div>
+        <div class="skeleton kpi-skeleton-value"></div>
+        <div class="skeleton kpi-skeleton-delta"></div>
+      </div>`).join('');
+    return;
+  }
+
+  const kpis   = calcKPIs(rows);
+  const months = [...new Set(rows.map(r => r.month))].sort();
+  let delta    = { calls: null, success: null, cost: null, error: null };
+
+  if (months.length >= 2) {
+    const last = calcKPIs(rows.filter(r => r.month === months[months.length - 1]));
+    const prev = calcKPIs(rows.filter(r => r.month === months[months.length - 2]));
+    if (last && prev) {
+      delta = {
+        calls:   pctChange(last.total_calls, prev.total_calls),
+        success: pctChange(last.avg_success, prev.avg_success),
+        cost:    pctChange(last.total_cost,  prev.total_cost),
+        error:   pctChange(last.avg_error,   prev.avg_error),
+      };
+    }
+  }
+
+  const errorAlert = kpis.avg_error >= errorThr;
+
+  const cards = [
+    { label: '총 호출 수',    value: fmtNum(kpis.total_calls),                  delta: delta.calls,   higherIsGood: true,  alert: false },
+    { label: '평균 성공률',   value: kpis.avg_success.toFixed(1) + '%',         delta: delta.success, higherIsGood: true,  alert: false },
+    { label: '총 비용 (KRW)', value: '₩' + fmtNum(kpis.total_cost),            delta: delta.cost,    higherIsGood: false, alert: false },
+    { label: '평균 오류율',   value: fmtPct(kpis.avg_error),                    delta: delta.error,   higherIsGood: false, alert: errorAlert },
+  ];
+
+  container.innerHTML = cards.map(c => {
+    let deltaHtml = '';
+    if (c.delta !== null && c.delta !== undefined) {
+      const isGood = c.higherIsGood ? c.delta >= 0 : c.delta <= 0;
+      const cls    = isGood ? 'positive' : 'negative';
+      const arrow  = c.delta >= 0 ? '▲' : '▼';
+      deltaHtml = `<div class="kpi-delta ${cls}">${arrow} ${Math.abs(c.delta).toFixed(1)}% 전월 대비</div>`;
+    }
+    return `
+      <div class="kpi-card${c.alert ? ' alert-error' : ''}">
+        <div class="kpi-label">${c.label}</div>
+        <div class="kpi-value">${c.value}</div>
+        ${deltaHtml}
+      </div>`;
+  }).join('');
+}
+
+// ── Filter Row ─────────────────────────────────────────────
+function renderFilterRow(products) {
+  const row = document.getElementById('filterRow');
+  if (!products.length) {
+    row.innerHTML = `<span class="filter-label">제품 필터:</span>
+      <span style="font-size:13px;color:var(--color-text-secondary)">CSV 업로드 후 활성화됩니다</span>`;
+    return;
+  }
+
+  row.innerHTML = '<span class="filter-label">제품 필터:</span>';
+  products.forEach(p => {
+    const color = PRODUCT_COLORS[p] || '#888';
+    const label = PRODUCT_DISPLAY[p] || p;
+    const lbl   = document.createElement('label');
+    lbl.className = 'filter-checkbox';
+    lbl.innerHTML = `
+      <input type="checkbox" ${activeFilters.has(p) ? 'checked' : ''} value="${p}" onchange="toggleFilter('${p}')">
+      <span class="filter-dot" style="background:${color}"></span>
+      <span>${label}</span>`;
+    row.appendChild(lbl);
+  });
+}
+
+// A2: 필터 변경 시 KPI도 재렌더
+function toggleFilter(product) {
+  activeFilters.has(product) ? activeFilters.delete(product) : activeFilters.add(product);
+  storageSave(SK_FILTERS, [...activeFilters]);
+  renderKpiCards(getViewData());
+  renderChart();
+}
+
+// ── A3: Y축 토글 ───────────────────────────────────────────
+function onYAxisChange() {
+  yAxisMode = document.querySelector('input[name="yAxis"]:checked').value;
+  renderChart();
+}
+
+// ── G1 + G3 + A3: Chart ────────────────────────────────────
+function renderChart() {
+  const canvas = document.getElementById('mainChart');
+  const empty  = document.getElementById('chartEmpty');
+
+  if (!csvData.length) {
+    canvas.style.display = 'none';
+    empty.style.display  = 'block';
+    if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
+    document.getElementById('axisToggle').style.display = 'none';
+    return;
+  }
+
+  empty.style.display  = 'none';
+  canvas.style.display = 'block';
+  document.getElementById('axisToggle').style.display = '';
+
+  const viewData = getPeriodData();
+  const months   = [...new Set(viewData.map(r => r.month))].sort();
+  const products = [...new Set(csvData.map(r => r.product))].filter(p => activeFilters.has(p));
+
+  const lookup = {};
+  viewData.forEach(r => { lookup[`${r.month}|${r.product}`] = r; });
+
+  const barDatasets = products.map(p => {
+    const color = PRODUCT_COLORS[p] || '#888';
+    return {
+      type: 'bar',
+      label: PRODUCT_DISPLAY[p] || p,
+      data: months.map(m => lookup[`${m}|${p}`]?.api_calls ?? null),
+      backgroundColor: color + 'BB',
+      borderColor: color,
+      borderWidth: 1,
+      yAxisID: 'yLeft',
+      borderRadius: 3,
+    };
+  });
+
+  // G1: 성공률 또는 오류율 라인 (A3 토글)
+  const metricKey   = yAxisMode === 'success' ? 'success_rate' : 'error_rate';
+  const metricLabel = yAxisMode === 'success' ? '성공률' : '오류율';
+  const yRightTitle = yAxisMode === 'success' ? '성공률 (%)' : '오류율 (%)';
+
+  const lineDatasets = products.map(p => {
+    const color = PRODUCT_COLORS[p] || '#888';
+    return {
+      type: 'line',
+      label: `${PRODUCT_DISPLAY[p] || p} ${metricLabel}`,
+      data: months.map(m => lookup[`${m}|${p}`]?.[metricKey] ?? null),
+      borderColor: color,
+      backgroundColor: 'transparent',
+      borderWidth: 2,
+      pointRadius: 4,
+      pointHoverRadius: 6,
+      tension: 0.3,
+      yAxisID: 'yRight',
+    };
+  });
+
+  if (chartInstance) chartInstance.destroy();
+
+  chartInstance = new Chart(canvas, {
+    data: {
+      labels: months,
+      datasets: [...barDatasets, ...lineDatasets],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: {
+          position: 'top',
+          labels: { font: { size: 12 }, boxWidth: 12, padding: 12 },
+        },
+        tooltip: {
+          callbacks: {
+            // G3: 툴팁에 수치 전부 표시
+            label(ctx) {
+              const v = ctx.parsed.y;
+              if (v === null || v === undefined) return null;
+              if (ctx.dataset.yAxisID === 'yLeft') {
+                const [month] = ctx.label ? [ctx.label] : [''];
+                const prodKey = Object.entries(PRODUCT_DISPLAY).find(([, disp]) => ctx.dataset.label === disp)?.[0];
+                const row = prodKey ? lookup[`${month}|${prodKey}`] : null;
+                const costStr = row ? ` · 비용 ₩${fmtNum(row.cost_krw)}` : '';
+                const errStr  = row ? ` · 오류율 ${fmtPct(row.error_rate)}` : '';
+                return `${ctx.dataset.label}: ${fmtNum(v)}${costStr}${errStr}`;
+              }
+              return `${ctx.dataset.label}: ${v.toFixed(1)}%`;
+            },
+          },
+        },
+      },
+      scales: {
+        x: {
+          ticks: { font: { size: 12 } },
+          grid:  { color: '#F0F2F5' },
+        },
+        yLeft: {
+          type: 'linear',
+          position: 'left',
+          title: { display: true, text: 'API 호출 수', font: { size: 12 } },
+          ticks: { font: { size: 11 }, callback: v => fmtNum(v) },
+          grid:  { color: '#F0F2F5' },
+        },
+        yRight: {
+          type: 'linear',
+          position: 'right',
+          title: { display: true, text: yRightTitle, font: { size: 12 } },
+          ticks: { font: { size: 11 }, callback: v => v + '%' },
+          grid:  { drawOnChartArea: false },
+          min: 0,
+          max: 100,
+        },
+      },
+    },
+  });
+}
+
+// ── A1: Table sort ─────────────────────────────────────────
+function sortBy(col) {
+  if (sortState.col === col) {
+    sortState.dir = sortState.dir === 'asc' ? 'desc' : 'asc';
+  } else {
+    sortState = { col, dir: 'asc' };
+  }
+  applyThresholds();
+}
+
+function applySortToRows(rows) {
+  if (!sortState.col) return rows;
+  const { col, dir } = sortState;
+  return [...rows].sort((a, b) => {
+    let va = a[col], vb = b[col];
+    if (typeof va === 'string') va = va.toLowerCase();
+    if (typeof vb === 'string') vb = vb.toLowerCase();
+    if (va < vb) return dir === 'asc' ? -1 : 1;
+    if (va > vb) return dir === 'asc' ?  1 : -1;
+    return 0;
+  });
+}
+
+// ── Table ──────────────────────────────────────────────────
+function renderTable() {
+  const exportBtn = document.getElementById('exportBtn');
+  if (!csvData.length) {
+    document.getElementById('tableContainer').innerHTML = `
+      <div class="empty-state">
+        <div class="empty-state-icon">📋</div>
+        <div class="empty-state-text">CSV를 업로드하여 지표를 확인하세요</div>
+        <button class="btn btn-primary" onclick="switchScreen('dashboard')">대시보드로 이동</button>
+      </div>`;
+    document.getElementById('alertSummaryBar').style.display = 'none';
+    document.getElementById('thresholdBadges').innerHTML    = '';
+    exportBtn.style.display = 'none';
+    return;
+  }
+  exportBtn.style.display = '';
+  applyThresholds();
+}
+
+function saveThresholds() {
+  storageSave(SK_THRESHOLDS, {
+    errorRate: document.getElementById('thresholdError').value,
+    budget:    document.getElementById('thresholdBudget').value,
+  });
+}
+
+function applyThresholds() {
+  if (!csvData.length) return;
+  saveThresholds();
+
+  const errThr    = parseFloat(document.getElementById('thresholdError').value);
+  const budgetVal = document.getElementById('thresholdBudget').value;
+  const budgetThr = budgetVal !== '' ? parseFloat(budgetVal) : null;
+
+  // 테이블은 기간 필터 적용, 제품 필터는 미적용 (전체 제품 경보 모니터링)
+  const baseRows = getPeriodData();
+  const sorted   = applySortToRows(
+    sortState.col
+      ? baseRows
+      : [...baseRows].sort((a, b) => a.month.localeCompare(b.month) || a.product.localeCompare(b.product))
+  );
+
+  let errCount  = 0;
+  let costCount = 0;
+
+  const colDef = [
+    { key: 'month',        label: '월',          align: 'left',  sortable: true },
+    { key: 'product',      label: '제품',         align: 'left',  sortable: true },
+    { key: 'api_calls',    label: '호출 수',       align: 'right', sortable: true },
+    { key: 'success_rate', label: '성공률 (%)',    align: 'right', sortable: true },
+    { key: 'cost_krw',     label: '비용 (KRW)',   align: 'right', sortable: true },
+    { key: 'error_rate',   label: '오류율 (%)',   align: 'right', sortable: true },
+  ];
+
+  const thead = colDef.map(c => {
+    let cls = c.sortable ? 'sortable' : '';
+    if (sortState.col === c.key) cls += sortState.dir === 'asc' ? ' sort-asc' : ' sort-desc';
+    const alignStyle = c.align === 'right' ? ' style="text-align:right"' : '';
+    return `<th class="${cls.trim()}"${alignStyle} onclick="${c.sortable ? `sortBy('${c.key}')` : ''}">${c.label}</th>`;
+  }).join('');
+
+  const tbody = sorted.map(r => {
+    const isErr  = !isNaN(errThr) && r.error_rate >= errThr;
+    const isCost = budgetThr !== null && r.cost_krw >= budgetThr * 0.8;
+
+    if (isErr)  errCount++;
+    if (isCost) costCount++;
+
+    const rowCls  = isErr ? 'row-error' : (isCost ? 'row-warning' : '');
+    const errCls  = isErr  ? ' cell-error'   : '';
+    const costCls = isCost ? ' cell-warning' : '';
+
+    return `
+      <tr class="${rowCls}">
+        <td>${r.month}</td>
+        <td>${PRODUCT_DISPLAY[r.product] || r.product}</td>
+        <td style="text-align:right">${fmtNum(r.api_calls)}</td>
+        <td style="text-align:right">${r.success_rate.toFixed(1)}%</td>
+        <td style="text-align:right" class="${costCls}">₩${fmtNum(r.cost_krw)}${isCost ? ' ⚠' : ''}</td>
+        <td style="text-align:right" class="${errCls}">${fmtPct(r.error_rate)}${isErr ? ' ⚠' : ''}</td>
+      </tr>`;
+  }).join('');
+
+  document.getElementById('tableContainer').innerHTML = `
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr>${thead}</tr></thead>
+        <tbody>${tbody}</tbody>
+      </table>
+    </div>`;
+
+  // 배지 업데이트
+  const badges = document.getElementById('thresholdBadges');
+  badges.innerHTML = '';
+  if (errCount)  badges.innerHTML += `<span class="alert-badge error">⚠ 오류율 초과 ${errCount}건</span>`;
+  if (costCount) badges.innerHTML += `<span class="alert-badge warning">⚠ 비용 초과 ${costCount}건</span>`;
+
+  const bar = document.getElementById('alertSummaryBar');
+  if (errCount || costCount) {
+    bar.style.display = 'flex';
+    bar.innerHTML = '경보 요약:';
+    if (errCount)  bar.innerHTML += ` <span class="alert-badge error">⚠ 오류율 초과 ${errCount}건</span>`;
+    if (costCount) bar.innerHTML += ` <span class="alert-badge warning">⚠ 비용 초과 ${costCount}건</span>`;
+  } else {
+    bar.style.display = 'none';
+  }
+
+  const headerAlerts = document.getElementById('headerAlerts');
+  headerAlerts.innerHTML = '';
+  if (errCount)  headerAlerts.innerHTML += `<span class="alert-badge error">⚠ 오류율 ${errCount}건</span>`;
+  if (costCount) headerAlerts.innerHTML += `<span class="alert-badge warning">⚠ 비용 ${costCount}건</span>`;
+
+  // KPI 재렌더 (임계값 변경 시 오류율 카드 상태 갱신)
+  renderKpiCards(getViewData());
+}
+
+// ── Screen Switch ──────────────────────────────────────────
+function switchScreen(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(`screen-${name}`).classList.add('active');
+  document.querySelector(`[data-screen="${name}"]`).classList.add('active');
+  if (name === 'table') renderTable();
+}
+
+// ── Render All ─────────────────────────────────────────────
+function renderAll(products) {
+  hideSkeleton();
+  renderKpiCards(getViewData());
+  renderFilterRow(products);
+  renderChart();
+  applyThresholds();
+}
+
+// ── Export CSV ─────────────────────────────────────────────
+function exportCSV() {
+  if (!csvData.length) return;
+  const headers = ['month','product','api_calls','success_rate','cost_krw','error_rate'];
+  const lines   = [headers.join(',')];
+  csvData.forEach(r => {
+    lines.push([r.month, r.product, r.api_calls, r.success_rate, r.cost_krw, r.error_rate].join(','));
+  });
+  const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href     = url;
+  a.download = `varco_export_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ── Init ───────────────────────────────────────────────────
+(function loadFromStorage() {
+  const t = storageLoad(SK_THRESHOLDS);
+  if (t) {
+    if (t.errorRate) document.getElementById('thresholdError').value = t.errorRate;
+    if (t.budget)    document.getElementById('thresholdBudget').value = t.budget;
+  }
+
+  const data = storageLoad(SK_DATA);
+  if (!data || !data.length) { renderKpiCards([]); return; }
+
+  csvData       = data;
+  const products = [...new Set(data.map(r => r.product))];
+  const saved    = storageLoad(SK_FILTERS);
+  activeFilters  = saved ? new Set(saved) : new Set(products);
+
+  const meta = storageLoad(SK_META) || {};
+  document.getElementById('uploadResult').style.display = 'flex';
+  document.getElementById('uploadFilename').textContent = meta.filename || '저장된 데이터';
+  document.getElementById('uploadRowCount').textContent = `✓ ${data.length}개 행 파싱 완료 (자동 복원)`;
+
+  buildPeriodSelects();
+  renderAll(products);
+})();
+</script>
+</body>
+</html>
